@@ -56,3 +56,53 @@ This type of diagnostic can be used when a single command line diagnostic test i
 1. Open the properties of the unit monitor and choose the 'Diagnostic and Recovery' tab.
 1. In the diagnostic section, click 'Add' and choose to add a diagnostic for Warning state.
 1. For the type of task, select 'Run Command'
+1. Give the Diagnostic a simple name and keep all other defaults. Click Next.
+1. In the full path to file, just copy the example as given (full path to ping.exe)
+1. Provide the FQDN of the management server in the parameters dialog.  Click Create. Click Ok.   
+   Note: the parameters dialog provides a pop-up dialog with all the properties of the monitor target and the host object.  These properties can be used as variables to pass to the command line as parameters, if needed.
+
+When you create the event, you should see the alert in the SCOM console and you can review the state change in Health Explorer.   You should also be able to see the diagnostic's output in Health Explorer if you review the details of the state change event from healthy to unhealthy.  You can configure this diagnostic with any command available to the default action account of the agent, which is typically LocalSystem.
+
+## Simple diagnostic using Windows PowerShell
+This type of diagnostic can be used when you need to run a more comprehensive set of diagnostics, or you need to make the data available for operators that don't have access to the SCOM console to view health explorer.  This diagnostic also runs on the agent under the default agent action account credentials.
+1. Create a PowerShell script that will generate diagnostic data you are interested in.  Test the script to make sure it runs on the version of PowerShell installed on the agent managed computer.  A sample script is provided below.
+1. Open the properties of the unit monitor you created and choose the 'Diagnostic and Recovery' tab.
+1. In the diagnostic section, click 'Add' and choose to add a diagnostic for Warning state.
+1. For the type of task, select 'Run Command'
+1. Give the Diagnostic a simple name and keep all other defaults. Click Next.
+1. In the full path to file, type: '%SYSTEMROOT%\SYSTEM32\WINDOWSPOWERSHELL\V1.0\POWERSHELL.EXE'   
+  Note: This is the default path for all versions of Windows Powershell, even though it has V1.0 in the path.  
+1. Provide the full path to the PowerShell script (in double quotes) in the parameters dialog.  
+   Note that the path to the script can be a local path or network share as long as LocalSystem can access the file.
+1. Click Create. Click Ok.   
+
+When you create the event, you should see the alert in the SCOM console and you can review the state change in Health Explorer.   You will not be able to see the script's output in Health Explorer, but you will see if it was successfully run.
+
+### Sample PowerShell diagnostic script
+This is a sample diagnostic that runs "IPCONFIG /ALL" and the cmdlets "Get-NetTCPSetting" and "Get-NetTCPConnection".  The output from all three commands is sent to a text file named "NetDiag.log" in the folder "C:\test."  Any number of cmdlets or tests can be added to this script with the test output sent to the WriteTo-LogFile function.  The test description and test output are the two parameters that this function takes.
+   
+`   
+$DiagFolder = "C:\Test"   
+$DiagFile = $DiagFolder +"\"+ "NetDiag.Log"  
+
+Function WriteTo-Logfile() {  
+param(  
+    [String] $DiagTest,  
+    $DiagOutput = " "  
+)  
+    "==================" | Out-File -FilePath $DiagFile -Encoding UTF8 -Append  
+    $DiagTest | Out-File -FilePath $DiagFile -Encoding UTF8 -Append  
+    $DiagOutput | Out-File -FilePath $DiagFile -Encoding UTF8 -Append  
+}  
+
+<# Log diagnostic details for Server #>  
+"Start Logging for $env:COMPUTERNAME" | Out-File -FilePath $DiagFile -Encoding UTF8   
+WriteTo-Logfile "Start time:" (Get-Date).ToString()  
+WriteTo-Logfile "[IPConfig Information]" (ipconfig /all)  
+WriteTo-Logfile "[TCP Settings]" (Get-NetTCPSetting)  
+WriteTo-Logfile "[TCP Connections]" (Get-NetTCPConnection)  
+`  
+
+
+
+
